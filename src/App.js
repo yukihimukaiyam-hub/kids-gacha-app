@@ -230,9 +230,11 @@ const TASK_PT      = 1;
 const CLEAR_BONUS  = 2;
 const PARENT_BONUS_PT     = 2;
 const PARENT_BONUS_TICKET = 1;
+// かぶりポイント：ずかんの未入手キャラと交換するのに必要な数
+const DUPE_COST = { N:2, R:4, SR:5 };
 
 function makePlayer(name) {
-  return { name, points:0, tickets:0, collection:{}, tasks:[], lastReset:todayStr(), consecutiveDupe:0 };
+  return { name, points:0, tickets:0, collection:{}, tasks:[], lastReset:todayStr(), dupePoints:0 };
 }
 // デフォルトの表示ジャンル（全active）
 function defaultVisibleGenres() {
@@ -240,7 +242,7 @@ function defaultVisibleGenres() {
 }
 function rollGacha(consecutiveDupe, completedGenres=[]) {
   const r = Math.random();
-  const srRate = consecutiveDupe >= 2 ? 0.15 : 0.075;
+  const srRate = 0.075;
   const rarity = r < srRate ? "SR" : r < srRate + 0.20 ? "R" : "N";
   const pool = ACTIVE_CHARS.filter(c =>
     c.rarity === rarity &&
@@ -278,7 +280,7 @@ function weightedPick(chars, collection) {
 
 function rollGachaFiltered(consecutiveDupe, completedGenres=[], selectedGenre="all", collection={}) {
   const r = Math.random();
-  const srRate = consecutiveDupe >= 2 ? 0.15 : 0.075;
+  const srRate = 0.075;
   const rarity = r < srRate ? "SR" : r < srRate + 0.20 ? "R" : "N";
 
   let candidates;
@@ -345,14 +347,14 @@ function Floaters({ items }) {
   ))}</>;
 }
 
-function PointBar({ points, tickets, canGachaCount }) {
+function PointBar({ points, tickets, canGachaCount, dupePoints }) {
   const partial = (points % GACHA_COST) / GACHA_COST;
   const remain = GACHA_COST - (points % GACHA_COST === 0 && points > 0 ? GACHA_COST : points % GACHA_COST);
   return (
     <div style={{display:"flex",alignItems:"center",gap:8}}>
       <div style={{flex:1}}>
         <div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#aaa",marginBottom:3}}>
-          <span>⭐ {points}pt {tickets>0&&<span style={{color:"#FF8C00"}}>🎟️×{tickets}</span>}</span>
+          <span>⭐ {points}pt {tickets>0&&<span style={{color:"#FF8C00"}}>🎟️×{tickets}</span>} <span style={{color:"#4A90E2"}}>🔁{dupePoints||0}</span></span>
           <span>あと{remain}pt</span>
         </div>
         <div style={{background:"#eee",borderRadius:99,height:10,overflow:"hidden"}}>
@@ -366,21 +368,30 @@ function PointBar({ points, tickets, canGachaCount }) {
   );
 }
 
-function CardSlot({ char, collected, onSelect }) {
+function CardSlot({ char, collected, onSelect, onExchange, dupePoints=0 }) {
+  // 未入手カード：かぶりポイントが足りていれば「こうかんできる」状態になる
+  const canExchange = !collected && dupePoints >= DUPE_COST[char.rarity];
+  function handleClick(){
+    if(collected){ onSelect&&onSelect(char); }
+    else if(onExchange){ onExchange(char); }
+  }
   return (
-    <div onClick={()=>collected&&onSelect&&onSelect(char)} style={{
+    <div onClick={handleClick} style={{
       width:72,borderRadius:12,
       background:collected?RARITY_BG[char.rarity]:"#f2f2f2",
-      border:`2px solid ${collected?RARITY_COLOR[char.rarity]:"#e0e0e0"}`,
+      border:canExchange?`2px solid ${RARITY_COLOR[char.rarity]}`:`2px solid ${collected?RARITY_COLOR[char.rarity]:"#e0e0e0"}`,
       display:"flex",flexDirection:"column",alignItems:"center",
-      padding:"8px 4px 6px",gap:3,opacity:collected?1:0.45,
-      transition:"all 0.15s",cursor:collected?"pointer":"default",
+      padding:"8px 4px 6px",gap:3,opacity:collected||canExchange?1:0.55,
+      transition:"all 0.15s",cursor:collected||onExchange?"pointer":"default",
+      boxShadow:canExchange?`0 0 10px ${RARITY_COLOR[char.rarity]}88`:"none",
+      animation:canExchange?"srBoostPulse 1.5s ease infinite":"none",
     }}>
       <div style={{width:44,height:44,display:"flex",alignItems:"center",justifyContent:"center"}}>
         {collected?(getCharImage(char.id)?<img src={getCharImage(char.id)} alt={char.name} style={{width:44,height:44,objectFit:"contain"}}/>:<span style={{fontSize:30}}>{getGenreEmoji(char.id)}</span>):<span style={{fontSize:28}}>❓</span>}
       </div>
       <div style={{fontSize:9,fontWeight:700,color:"#555",textAlign:"center",lineHeight:1.3,minHeight:22}}>{collected?char.name:"???"}</div>
-      {collected&&<span style={{background:RARITY_COLOR[char.rarity],color:"white",borderRadius:99,padding:"1px 6px",fontSize:9,fontWeight:800}}>{char.rarity}</span>}
+      <span style={{background:collected||canExchange?RARITY_COLOR[char.rarity]:"#bbb",color:"white",borderRadius:99,padding:"1px 6px",fontSize:9,fontWeight:800}}>{char.rarity}</span>
+      {canExchange&&<span style={{fontSize:8,fontWeight:800,color:RARITY_COLOR[char.rarity]}}>こうかん！</span>}
     </div>
   );
 }
@@ -476,6 +487,11 @@ function CharPopup({ char, rarity, isNew, onClose }) {
         <div style={{display:"inline-flex",alignItems:"center",gap:6,background:genre?`${genre.color}22`:"#f5f5f5",border:`1.5px solid ${genre?.color||"#eee"}`,borderRadius:99,padding:"5px 16px",fontSize:13,color:genre?.color||"#aaa",fontWeight:700,marginBottom:20,animation:"fadeUp 0.4s 0.35s ease both"}}>
           {genre?.name}
         </div>
+        {!isNew&&(
+          <div style={{background:"#EAF2FF",border:"1.5px solid #4A90E2",borderRadius:12,padding:"7px 12px",marginBottom:14,fontSize:13,fontWeight:800,color:"#4A90E2",animation:"fadeUp 0.4s 0.4s ease both"}}>
+            かぶり！ 🔁かぶりポイント +1
+          </div>
+        )}
         <button onClick={onClose} style={{width:"100%",padding:"13px",background:"linear-gradient(135deg,#eee,#ddd)",border:"none",borderRadius:99,fontFamily:"inherit",fontWeight:900,fontSize:15,color:"#888",cursor:"pointer",animation:"fadeUp 0.4s 0.5s ease both"}}>
           とじる
         </button>
@@ -728,6 +744,39 @@ function CertModal({ genreId, genreName, genreEmoji, onClose }) {
         }}>
           タップしてとじる
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// かぶりポイントこうかんダイアログ（ずかんの未入手カードをタップ）
+// ============================================================
+function ExchangeModal({ char, dupePoints, onConfirm, onClose }) {
+  const cost = DUPE_COST[char.rarity];
+  const enough = dupePoints >= cost;
+  const genre = GENRES.find(g=>char.id.startsWith(g.id));
+  return (
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:2000,padding:24}} onClick={onClose}>
+      <div onClick={e=>e.stopPropagation()} style={{background:"white",borderRadius:28,padding:"32px 24px 24px",width:"100%",maxWidth:320,textAlign:"center",animation:"popIn 0.35s ease",border:`4px solid ${RARITY_COLOR[char.rarity]}`,boxShadow:`0 12px 48px ${RARITY_COLOR[char.rarity]}44`,position:"relative"}}>
+        <button onClick={onClose} style={{position:"absolute",top:14,right:14,background:"#f0f0f0",border:"none",borderRadius:"50%",width:32,height:32,fontSize:16,cursor:"pointer",color:"#aaa",fontWeight:900}}>✕</button>
+        <div style={{position:"absolute",top:-1,left:"50%",transform:"translateX(-50%)",background:RARITY_COLOR[char.rarity],color:"white",borderRadius:"0 0 14px 14px",padding:"4px 20px",fontWeight:900,fontSize:13,letterSpacing:2}}>{char.rarity}</div>
+        <div style={{marginTop:16,fontSize:72}}>❓</div>
+        <div style={{fontWeight:900,fontSize:18,color:"#333",margin:"6px 0 4px"}}>{genre?.emoji} {genre?.name} の ???</div>
+        <div style={{fontSize:13,color:"#888",marginBottom:14,lineHeight:1.7}}>
+          🔁かぶりポイント <b style={{color:RARITY_COLOR[char.rarity],fontSize:18}}>{cost}</b> でゲットできるよ！<br/>
+          いまもっているポイント：<b style={{color:"#4A90E2"}}>{dupePoints}</b>
+        </div>
+        {enough?(
+          <div style={{display:"flex",gap:8}}>
+            <button onClick={onClose} style={{flex:1,background:"#f5f5f5",border:"none",borderRadius:99,padding:12,fontFamily:"inherit",fontWeight:800,fontSize:14,color:"#aaa",cursor:"pointer"}}>やめる</button>
+            <button onClick={onConfirm} style={{flex:2,background:`linear-gradient(135deg,${RARITY_COLOR[char.rarity]},${RARITY_COLOR[char.rarity]}cc)`,border:"none",borderRadius:99,padding:12,fontFamily:"inherit",fontWeight:900,fontSize:15,color:"white",cursor:"pointer",boxShadow:`0 4px 14px ${RARITY_COLOR[char.rarity]}55`}}>ゲットする！</button>
+          </div>
+        ):(
+          <div style={{background:"#f5f5f5",borderRadius:14,padding:"10px 12px",fontSize:13,fontWeight:700,color:"#aaa",lineHeight:1.6}}>
+            あと {cost-dupePoints} かい かぶると<br/>こうかんできるよ！
+          </div>
+        )}
       </div>
     </div>
   );
@@ -993,6 +1042,8 @@ export default function App() {
   const [debugExpiry,setDebugExpiry]=useState(null); // 有効期限タイムスタンプ
   const [debugRemain,setDebugRemain]=useState(0); // 残り秒数
   const [selectedChar,setSelectedChar]=useState(null);
+  const [exchangeTarget,setExchangeTarget]=useState(null); // こうかん確認中の未入手キャラ
+  const [exchangeResult,setExchangeResult]=useState(null); // こうかん結果ポップアップ
   const [floaters,setFloaters]=useState([]);
   const fxId=useRef(0);
 
@@ -1102,10 +1153,10 @@ export default function App() {
   },[]);
 
   const rawPlayer=players[current]||makePlayer("?");
-  const player={tickets:0,consecutiveDupe:0,...rawPlayer};
+  const player={tickets:0,dupePoints:0,...rawPlayer};
 
   function updatePlayer(idx,fn){
-    setPlayers(prev=>prev.map((p,i)=>i===idx?fn({tickets:0,consecutiveDupe:0,...p}):p));
+    setPlayers(prev=>prev.map((p,i)=>i===idx?fn({tickets:0,dupePoints:0,...p}):p));
   }
 
   function startGame(){
@@ -1179,13 +1230,11 @@ export default function App() {
     if(!debugMode && !canUseTicket && !canUsePt) return;
     const completedGenres = getCompletedGenres(player.collection);
     // ガチャジャンル選択反映（allの場合はコンプリート除外のみ）
-    const result = rollGachaFiltered(player.consecutiveDupe, completedGenres, gachaGenre, player.collection);
+    const result = rollGachaFiltered(0, completedGenres, gachaGenre, player.collection);
     const isNew=!player.collection[result.id];
     updatePlayer(current,p=>{
       const usedTicket=!debugMode&&(p.tickets||0)>0;
-      const isSR=result.rarity==="SR";
       const wasDupe=!!p.collection[result.id];
-      const newConsecutiveDupe=isSR?0:(wasDupe?(p.consecutiveDupe||0)+1:0);
       const newCollection={...p.collection,[result.id]:(p.collection[result.id]||0)+1};
       // コンプリートチェック（ガチャ後）
       const genreId = result.id.split("_")[0];
@@ -1210,7 +1259,7 @@ export default function App() {
         points: debugMode ? p.points : (usedTicket ? p.points : p.points - GACHA_COST),
         tickets: debugMode ? (p.tickets||0) : (usedTicket ? (p.tickets||0)-1 : (p.tickets||0)),
         collection: newCollection,
-        consecutiveDupe: newConsecutiveDupe,
+        dupePoints: (p.dupePoints||0) + (wasDupe ? 1 : 0), // かぶったら+1
       };
     });
     setGachaPending({...result,isNew});
@@ -1221,6 +1270,35 @@ export default function App() {
     setGachaReady(false);
     setGachaPending(null);
     // ガチャ完了後→ガチャやさん内でカテゴリ変更できるよう物屋は開いたまま
+  }
+
+  // かぶりポイントで未入手キャラをこうかん
+  function exchangeChar(char){
+    const cost=DUPE_COST[char.rarity];
+    if(player.collection[char.id]||(player.dupePoints||0)<cost) return;
+    const newCollection={...player.collection,[char.id]:1};
+    updatePlayer(current,p=>{
+      // 念のため最新の状態でも再チェック
+      if(p.collection[char.id]||(p.dupePoints||0)<cost) return p;
+      return{...p,dupePoints:(p.dupePoints||0)-cost,collection:{...p.collection,[char.id]:1}};
+    });
+    setExchangeTarget(null);
+    setExchangeResult({...char,newCollection});
+  }
+  // こうかん結果を閉じたあとに、認定証を出す（ガチャと同じ条件）
+  function showCertsFor(char,newCollection){
+    const genreId=char.id.split("_")[0];
+    const genre=GENRES.find(g=>g.id===genreId);
+    const justCompleted=genre&&CHARACTERS[genreId].every(c=>!!newCollection[c.id]);
+    if(justCompleted&&!shownCerts[genreId]){
+      setCertModal({genreId,genreName:genre.name,genreEmoji:genre.emoji});
+      setShownCerts(prev=>({...prev,[genreId]:true}));
+    }
+    const totalRank=getTotalCertRank(newCollection);
+    if(totalRank&&!shownTotalCerts[totalRank.file]){
+      setTotalCertModal(totalRank);
+      setShownTotalCerts(prev=>({...prev,[totalRank.file]:true}));
+    }
   }
 
   function giveBonus(){
@@ -1246,7 +1324,6 @@ export default function App() {
   const totalActive=ACTIVE_CHARS.length;
   const canGachaCount=Math.floor(player.points/GACHA_COST)+(player.tickets||0);
   const canGacha=debugMode || canGachaCount>0;
-  const srBoosted=player.consecutiveDupe>=2;
 
   if(screen==="setup") return(
     <div style={{minHeight:"100vh",background:"linear-gradient(160deg,#FFF8E1,#E3F2FD)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"'Kosugi Maru',sans-serif",padding:24}}>
@@ -1313,7 +1390,7 @@ export default function App() {
           <button onClick={()=>{setParentOpen(true);setParentAuth(false);}} style={{padding:"7px 12px",borderRadius:12,border:"none",background:"rgba(255,255,255,0.25)",color:"white",fontSize:18,cursor:"pointer"}}>🔐</button>
         </div>
         <div style={{background:"rgba(255,255,255,0.9)",borderRadius:12,padding:"8px 12px",marginBottom:0}}>
-          <PointBar points={player.points} tickets={player.tickets||0} canGachaCount={canGachaCount}/>
+          <PointBar points={player.points} tickets={player.tickets||0} canGachaCount={canGachaCount} dupePoints={player.dupePoints||0}/>
         </div>
       </div>
 
@@ -1355,18 +1432,6 @@ export default function App() {
 
         {tab==="gacha"&&(
           <div style={{paddingTop:8}}>
-            {/* SR確率アップバナー */}
-            {srBoosted&&(
-              <div style={{background:"linear-gradient(135deg,#FFF3C4,#FFE082)",border:"2px solid #F5A623",borderRadius:14,padding:"10px 16px",marginBottom:12,animation:"srBoostPulse 1.5s ease infinite",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-                <span style={{fontSize:18}}>✨</span>
-                <div style={{textAlign:"center"}}>
-                  <div style={{fontWeight:900,color:"#B8720A",fontSize:13}}>SR確率２倍アップ中！</div>
-                  <div style={{fontSize:11,color:"#C8860A"}}>ダブりが{player.consecutiveDupe}回つづいてるよ</div>
-                </div>
-                <span style={{fontSize:18}}>✨</span>
-              </div>
-            )}
-
             {debugMode&&(
               <div style={{background:"#1a1a2e",borderRadius:10,padding:"6px 12px",marginBottom:10,fontFamily:"monospace",fontSize:11,color:"#00ff88",fontWeight:700,textAlign:"center"}}>
                 🔧 デバッグモード：ガチャ無制限 ⏱{Math.floor(debugRemain/60)}:{String(debugRemain%60).padStart(2,"0")}
@@ -1418,10 +1483,14 @@ export default function App() {
 
             {/* ガチャ情報 */}
             <div style={{textAlign:"center",fontSize:11,color:"#ccc",marginBottom:16}}>
-              SR：<b style={{color:srBoosted?"#F5A623":"#aaa"}}>{srBoosted?"15%":"7.5%"}</b>　
+              SR：<b style={{color:"#aaa"}}>7.5%</b>
               R：<b style={{color:"#4A90E2"}}>20%</b>　
               ポイント：<b style={{color:"#FF8C00"}}>{player.points}pt</b>　
               🎟️<b style={{color:"#FF8C00"}}>{player.tickets||0}</b>
+            </div>
+
+            <div style={{textAlign:"center",fontSize:11,color:"#4A90E2",fontWeight:700,marginBottom:16,lineHeight:1.7}}>
+              🔁 かぶったら かぶりポイント+1！<br/>ずかんで ??? のカードをタップして こうかんできるよ
             </div>
 
             {/* ガチャやさんへ入るボタン */}
@@ -1439,7 +1508,7 @@ export default function App() {
                   color:canGacha?"white":"#bbb",
                   cursor:canGacha?"pointer":"not-allowed",
                   boxShadow:canGacha
-                    ? srBoosted?"0 6px 28px #F5A62366":"0 6px 24px #FF6B6B55"
+                    ? "0 6px 24px #FF6B6B55"
                     :"none",
                   transition:"all 0.2s",
                   letterSpacing:1,
@@ -1462,6 +1531,8 @@ export default function App() {
               <span style={{fontSize:12,color:"#aaa",fontWeight:700}}>あつめたキャラ　</span>
               <span style={{fontSize:18,fontWeight:900,color:"#FF8C00"}}>{collected}</span>
               <span style={{fontSize:11,color:"#ccc"}}>/{totalActive}</span>
+              <span style={{fontSize:12,color:"#4A90E2",fontWeight:800,marginLeft:14}}>🔁 かぶりポイント <b style={{fontSize:16}}>{player.dupePoints||0}</b></span>
+              <div style={{fontSize:10,color:"#aaa",marginTop:4}}>??? のカードをタップ → N:2 / R:4 / SR:5 ポイントでゲット！</div>
             </div>
             <div style={{display:"flex",gap:6,marginBottom:14,overflowX:"auto",paddingBottom:4}}>
               {GENRES.map(g=>{
@@ -1485,7 +1556,7 @@ export default function App() {
             </div>
             <div style={{display:"flex",flexWrap:"wrap",gap:8,justifyContent:"center"}}>
               {GENRES.find(g=>g.id===zukanGenre)?.active
-                ?CHARACTERS[zukanGenre].map(char=><CardSlot key={char.id} char={char} collected={!!player.collection[char.id]} onSelect={setSelectedChar}/>)
+                ?CHARACTERS[zukanGenre].map(char=><CardSlot key={char.id} char={char} collected={!!player.collection[char.id]} onSelect={setSelectedChar} onExchange={setExchangeTarget} dupePoints={player.dupePoints||0}/>)
                 :<div style={{textAlign:"center",padding:40,color:"#ccc"}}><div style={{fontSize:48,marginBottom:12}}>🔒</div><div style={{fontWeight:700}}>じゅんびちゅう…<br/>もうすこしまってね！</div></div>
               }
             </div>
@@ -1631,6 +1702,16 @@ export default function App() {
 
       {selectedChar&&<CharDetail char={selectedChar} count={player.collection[selectedChar.id]||0} onClose={()=>setSelectedChar(null)}/>}
 
+      {/* かぶりポイントこうかん */}
+      {exchangeTarget&&(
+        <ExchangeModal char={exchangeTarget} dupePoints={player.dupePoints||0}
+          onConfirm={()=>exchangeChar(exchangeTarget)} onClose={()=>setExchangeTarget(null)}/>
+      )}
+      {exchangeResult&&(
+        <CharPopup char={exchangeResult} rarity={exchangeResult.rarity} isNew={true}
+          onClose={()=>{ const r=exchangeResult; setExchangeResult(null); showCertsFor(r,r.newCollection); }}/>
+      )}
+
       {/* ガチャやさんポップアップ */}
       {gachaRoomOpen&&(
         <div style={{
@@ -1706,22 +1787,12 @@ export default function App() {
             alignItems:"center",justifyContent:"center",
             padding:24,position:"relative",zIndex:1,
           }}>
-            {srBoosted&&(
-              <div style={{
-                background:"linear-gradient(135deg,rgba(255,215,0,0.2),rgba(255,140,0,0.2))",
-                border:"1px solid #FFD700",borderRadius:12,
-                padding:"6px 16px",marginBottom:16,
-                color:"#FFD700",fontWeight:800,fontSize:12,
-              }}>✨ SR確率２倍アップ中！</div>
-            )}
-
             {/* カプセルアニメーションエリア */}
             {gachaReady ? (
               <GachaCapsuleAnimation
                 key={gachaKey}
                 resultRarity={gachaPending?.rarity||"N"}
                 resultChar={gachaPending}
-                consecutiveDupe={player.consecutiveDupe}
                 onComplete={()=>{ onGachaComplete(); }}
               />
             ) : (
@@ -1735,7 +1806,7 @@ export default function App() {
                     display:"flex",alignItems:"center",justifyContent:"center",
                     cursor:"pointer",userSelect:"none",
                     transition:"transform 0.1s",
-                    filter:srBoosted?"drop-shadow(0 0 20px #FFD700)":"drop-shadow(0 8px 20px rgba(255,107,107,0.5))",
+                    filter:"drop-shadow(0 8px 20px rgba(255,107,107,0.5))",
                   }}
                   onTouchStart={e=>e.currentTarget.style.transform="scale(0.93)"}
                   onTouchEnd={e=>e.currentTarget.style.transform="scale(1)"}
@@ -1802,7 +1873,7 @@ export default function App() {
             display:"flex",justifyContent:"center",gap:20,
           }}>
             <div style={{color:"rgba(255,255,255,0.6)",fontSize:11}}>
-              SR <b style={{color:srBoosted?"#FFD700":"rgba(255,255,255,0.8)"}}>{srBoosted?"15%":"7.5%"}</b>
+              SR <b style={{color:"rgba(255,255,255,0.8)"}}>7.5%</b>
             </div>
             <div style={{color:"rgba(255,255,255,0.6)",fontSize:11}}>
               R <b style={{color:"#7EC8FF"}}>20%</b>
