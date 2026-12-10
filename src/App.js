@@ -368,6 +368,14 @@ function PointBar({ points, tickets, canGachaCount, dupePoints }) {
   );
 }
 
+// キャラ画像。画像が無い・読み込めないときはジャンルの絵文字を表示する
+function CharImage({ charId, alt, size, emojiSize }) {
+  const [failed,setFailed]=useState(false);
+  const src=getCharImage(charId);
+  if(!src||failed) return <span style={{fontSize:emojiSize}}>{getGenreEmoji(charId)}</span>;
+  return <img src={src} alt={alt} onError={()=>setFailed(true)} style={{width:size,height:size,objectFit:"contain"}}/>;
+}
+
 function CardSlot({ char, collected, onSelect, onExchange, dupePoints=0 }) {
   // 未入手カード：かぶりポイントが足りていれば「こうかんできる」状態になる
   const canExchange = !collected && dupePoints >= DUPE_COST[char.rarity];
@@ -387,7 +395,7 @@ function CardSlot({ char, collected, onSelect, onExchange, dupePoints=0 }) {
       animation:canExchange?"srBoostPulse 1.5s ease infinite":"none",
     }}>
       <div style={{width:44,height:44,display:"flex",alignItems:"center",justifyContent:"center"}}>
-        {collected?(getCharImage(char.id)?<img src={getCharImage(char.id)} alt={char.name} style={{width:44,height:44,objectFit:"contain"}}/>:<span style={{fontSize:30}}>{getGenreEmoji(char.id)}</span>):<span style={{fontSize:28}}>❓</span>}
+        {collected?<CharImage charId={char.id} alt={char.name} size={44} emojiSize={30}/>:<span style={{fontSize:28}}>❓</span>}
       </div>
       <div style={{fontSize:9,fontWeight:700,color:"#555",textAlign:"center",lineHeight:1.3,minHeight:22}}>{collected?char.name:"???"}</div>
       <span style={{background:collected||canExchange?RARITY_COLOR[char.rarity]:"#bbb",color:"white",borderRadius:99,padding:"1px 6px",fontSize:9,fontWeight:800}}>{char.rarity}</span>
@@ -404,7 +412,7 @@ function CharDetail({ char, count, onClose }) {
         <button onClick={onClose} style={{position:"absolute",top:14,right:14,background:"#f0f0f0",border:"none",borderRadius:"50%",width:32,height:32,fontSize:16,cursor:"pointer",color:"#aaa",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:900}}>✕</button>
         <div style={{position:"absolute",top:-1,left:"50%",transform:"translateX(-50%)",background:RARITY_COLOR[char.rarity],color:"white",borderRadius:"0 0 14px 14px",padding:"4px 20px",fontWeight:900,fontSize:13,letterSpacing:2}}>{char.rarity}</div>
         <div style={{marginTop:20,marginBottom:8,filter:`drop-shadow(0 4px 12px ${RARITY_COLOR[char.rarity]}66)`,display:"flex",alignItems:"center",justifyContent:"center"}}>
-          {getCharImage(char.id)?<img src={getCharImage(char.id)} alt={char.name} style={{width:160,height:160,objectFit:"contain"}}/>:<span style={{fontSize:96}}>{genre?.emoji||"🎴"}</span>}
+          <CharImage charId={char.id} alt={char.name} size={160} emojiSize={96}/>
         </div>
         <div style={{fontWeight:900,fontSize:26,color:"#333",marginBottom:6}}>{char.name}</div>
         <div style={{display:"inline-flex",alignItems:"center",gap:6,background:genre?`${genre.color}22`:"#f5f5f5",border:`1.5px solid ${genre?.color||"#eee"}`,borderRadius:99,padding:"5px 16px",fontSize:13,color:genre?.color||"#aaa",fontWeight:700,marginBottom:16}}>
@@ -457,7 +465,6 @@ function CapsuleHalf({ color1, color2, half, size=100 }) {
 function CharPopup({ char, rarity, isNew, onClose }) {
   const isSR = rarity==="SR";
   const genre = GENRES.find(g=>char.id.startsWith(g.id));
-  const img = getCharImage(char.id);
   const particles = Array.from({length:isSR?40:20},(_,i)=>i);
   return (
     <div onClick={onClose} style={{position:"fixed",inset:0,zIndex:3000,display:"flex",alignItems:"center",justifyContent:"center",background:"rgba(0,0,0,0.78)",padding:24}}>
@@ -481,7 +488,7 @@ function CharPopup({ char, rarity, isNew, onClose }) {
         <div style={{position:"absolute",top:-2,left:"50%",transform:"translateX(-50%)",background:RARITY_COLOR[rarity],color:"white",borderRadius:"0 0 18px 18px",padding:"6px 28px",fontWeight:900,fontSize:15,letterSpacing:3,boxShadow:`0 4px 14px ${RARITY_COLOR[rarity]}55`}}>{rarity}</div>
         {isNew&&<div style={{position:"absolute",top:-14,right:-8,background:"#FF4757",color:"white",borderRadius:99,padding:"5px 14px",fontWeight:900,fontSize:12,animation:"newBadge 0.4s 0.3s cubic-bezier(.17,.67,.35,1.5) both",boxShadow:"0 3px 12px #FF475766"}}>はじめてゲット！</div>}
         <div style={{marginTop:28,marginBottom:16,display:"flex",alignItems:"center",justifyContent:"center",filter:`drop-shadow(0 6px 18px ${RARITY_COLOR[rarity]}66)`,animation:"charFloat 0.6s 0.15s cubic-bezier(.17,.67,.35,1.3) both"}}>
-          {img?<img src={img} alt={char.name} style={{width:180,height:180,objectFit:"contain"}}/>:<div style={{width:180,height:180,display:"flex",alignItems:"center",justifyContent:"center",background:genre?`${genre.color}22`:"#f5f5f5",borderRadius:20}}><span style={{fontSize:80}}>{genre?.emoji||"🎴"}</span></div>}
+          <CharImage charId={char.id} alt={char.name} size={180} emojiSize={80}/>
         </div>
         <div style={{fontWeight:900,fontSize:28,color:"#333",marginBottom:10,animation:"fadeUp 0.4s 0.3s ease both"}}>{char.name}</div>
         <div style={{display:"inline-flex",alignItems:"center",gap:6,background:genre?`${genre.color}22`:"#f5f5f5",border:`1.5px solid ${genre?.color||"#eee"}`,borderRadius:99,padding:"5px 16px",fontSize:13,color:genre?.color||"#aaa",fontWeight:700,marginBottom:20,animation:"fadeUp 0.4s 0.35s ease both"}}>
@@ -653,7 +660,6 @@ function GachaCapsuleAnimation({ onComplete, resultRarity="R", resultChar, conse
 // ============================================================
 function GreetingPopup({ char, onClose }) {
   const genre = GENRES.find(g=>char.id.startsWith(g.id));
-  const img = getCharImage(char.id);
   return (
     <div onClick={onClose} style={{
       position:"fixed",inset:0,zIndex:5000,
@@ -674,10 +680,7 @@ function GreetingPopup({ char, onClose }) {
           filter:"drop-shadow(0 4px 12px rgba(0,0,0,0.15))",
           display:"flex",alignItems:"center",justifyContent:"center",
         }}>
-          {img
-            ? <img src={img} alt={char.name} style={{width:120,height:120,objectFit:"contain"}}/>
-            : <span style={{fontSize:72}}>{genre?.emoji||"🎴"}</span>
-          }
+          <CharImage charId={char.id} alt={char.name} size={120} emojiSize={72}/>
         </div>
 
         {/* キャラ名 */}
@@ -782,14 +785,15 @@ function ExchangeModal({ char, dupePoints, onConfirm, onClose }) {
   );
 }
 
-const DEBUG_CODE = "00012345";
+// デバッグコードはソースに書かない。ビルド時の環境変数 REACT_APP_DEBUG_CODE で渡す（未設定＝デバッグ無効）
+const DEBUG_CODE = process.env.REACT_APP_DEBUG_CODE || "";
 const DEBUG_DURATION = 30 * 60 * 1000; // 30分
 
 function PinModal({ onSuccess, onClose, correctPin, onDebug }) {
   const [val,setVal]=useState(""); const [err,setErr]=useState(false);
   function check(){
     if(val===correctPin){ onSuccess(); }
-    else if(val===DEBUG_CODE){ onDebug&&onDebug(); onClose(); }
+    else if(DEBUG_CODE&&val===DEBUG_CODE){ onDebug&&onDebug(); onClose(); }
     else{ setErr(true); setVal(""); }
   }
   return(
@@ -797,7 +801,7 @@ function PinModal({ onSuccess, onClose, correctPin, onDebug }) {
       <div style={{fontSize:40,marginBottom:8}}>🔐</div>
       <div style={{fontWeight:900,fontSize:18,color:"#333",marginBottom:4}}>おやモード</div>
       <div style={{color:"#aaa",fontSize:12,marginBottom:20}}>PINコードをにゅうりょくしてください</div>
-      <input type="password" value={val} onChange={e=>setVal(e.target.value)} onKeyDown={e=>e.key==="Enter"&&check()} placeholder="PIN" maxLength={8}
+      <input type="password" value={val} onChange={e=>setVal(e.target.value)} onKeyDown={e=>e.key==="Enter"&&check()} placeholder="PIN" maxLength={32}
         style={{width:"100%",padding:"12px",borderRadius:14,textAlign:"center",border:`2px solid ${err?"#FF4757":"#ddd"}`,fontFamily:"inherit",fontSize:22,letterSpacing:8,outline:"none",boxSizing:"border-box"}}/>
       {err&&<div style={{color:"#FF4757",fontSize:12,marginTop:6}}>PINがちがいます</div>}
       <button onClick={check} style={{width:"100%",marginTop:14,background:"#FF8C00",border:"none",borderRadius:14,padding:13,fontFamily:"inherit",fontWeight:900,fontSize:16,color:"white",cursor:"pointer"}}>かくにん</button>
@@ -1013,6 +1017,7 @@ export default function App() {
   const [parentAuth,setParentAuth]=useState(false);
   const [parentTab,setParentTab]=useState("tasks");
   const [newTask,setNewTask]=useState("");
+  const [confirmDeleteTaskId,setConfirmDeleteTaskId]=useState(null); // 削除確認中のタスク
   const [bonusType,setBonusType]=useState("pt");
   const [newPin,setNewPin]=useState("");
   const [newPin2,setNewPin2]=useState("");
@@ -1024,7 +1029,6 @@ export default function App() {
   const [gachaReady,setGachaReady]=useState(false);
   const [gachaPending,setGachaPending]=useState(null);
   const [certModal,setCertModal]=useState(null); // {genreId, genreName, genreEmoji}
-  const [shownCerts,setShownCerts]=useState({}); // 表示済み認定証（セッション中）
   const [zukanGenre,setZukanGenre]=useState("umiu");
   const [gachaGenre,setGachaGenre]=useState("all"); // "all" or genreId
   const [gachaRoomOpen,setGachaRoomOpen]=useState(false); // ガチャやさんポップアップ
@@ -1034,7 +1038,6 @@ export default function App() {
     return saved?.visibleGenres || defaultVisibleGenres();
   }); // 親が表示するジャンルを選択
   const [totalCertModal,setTotalCertModal]=useState(null); // 総合認定証ポップアップ
-  const [shownTotalCerts,setShownTotalCerts]=useState({}); // 表示済み総合認定証
   const bgmRef = useRef(null); // BGM Audio
   const gachaBgmRef = useRef(null); // ガチャBGM Audio（将来用）
   const [certView,setCertView]=useState(null); // にんていしょうタブで選択中
@@ -1053,7 +1056,8 @@ export default function App() {
     setTimeout(()=>setFloaters(f=>f.filter(fl=>fl.id!==id)),900);
   }
 
-  useEffect(()=>{ if(players.length>0) saveStorage({players,pin}); },[players,pin]);
+  // players / pin / 表示ジャンル のどれが変わっても、まとめて保存する（表示ジャンルが消えないように）
+  useEffect(()=>{ if(players.length>0) saveStorage({players,pin,visibleGenres}); },[players,pin,visibleGenres]);
 
   // ログイン後あいさつポップアップ（初回マウント時）
   useEffect(()=>{
@@ -1106,11 +1110,6 @@ export default function App() {
     }
   },[gachaRoomOpen]);
 
-  // visibleGenresが変わったらlocalStorageに保存
-  useEffect(()=>{
-    if(players.length>0) saveStorage({players, pin, visibleGenres});
-  },[visibleGenres]);
-
   // ガチャやさん：ポイント・チケットがなくなったら自動で閉じる
   useEffect(()=>{
     if(!gachaRoomOpen) return;
@@ -1143,20 +1142,37 @@ export default function App() {
     setDebugExpiry(expiry);
     setDebugRemain(DEBUG_DURATION / 1000);
   }
+  // 毎朝のタスクリセット：起動時だけでなく、アプリを開いたままの日またぎ・バックグラウンドからの復帰でも行う
   useEffect(()=>{
     if(players.length===0) return;
-    const today=todayStr();
-    setPlayers(prev=>prev.map(p=>{
-      if(p.lastReset!==today) return{...p,tasks:p.tasks.map(t=>({...t,done:false})),lastReset:today};
-      return p;
-    }));
-  },[]);
+    function resetIfNewDay(){
+      const today=todayStr();
+      setPlayers(prev=>{
+        if(prev.every(p=>p.lastReset===today)) return prev;
+        return prev.map(p=>p.lastReset!==today?{...p,tasks:p.tasks.map(t=>({...t,done:false})),lastReset:today}:p);
+      });
+    }
+    resetIfNewDay();
+    const onVisible=()=>{ if(!document.hidden) resetIfNewDay(); };
+    document.addEventListener("visibilitychange",onVisible);
+    const timer=setInterval(resetIfNewDay,60000);
+    return()=>{ document.removeEventListener("visibilitychange",onVisible); clearInterval(timer); };
+  },[players.length]);
 
   const rawPlayer=players[current]||makePlayer("?");
   const player={tickets:0,dupePoints:0,...rawPlayer};
+  // 認定証の「表示済み」記録は、プレイヤーごとに保存する（開き直しても、きょうだいでも混ざらない）
+  const shownCerts=player.shownCerts||{};
+  const shownTotalCerts=player.shownTotalCerts||{};
 
   function updatePlayer(idx,fn){
     setPlayers(prev=>prev.map((p,i)=>i===idx?fn({tickets:0,dupePoints:0,...p}):p));
+  }
+  function markCertShown(genreId){
+    updatePlayer(current,p=>({...p,shownCerts:{...(p.shownCerts||{}),[genreId]:true}}));
+  }
+  function markTotalCertShown(file){
+    updatePlayer(current,p=>({...p,shownTotalCerts:{...(p.shownTotalCerts||{}),[file]:true}}));
   }
 
   function startGame(){
@@ -1175,33 +1191,32 @@ export default function App() {
     if(!task) return;
     const rect=e.currentTarget.getBoundingClientRect();
 
+    const today=todayStr();
     if(!task.done){
-      // チェックON
-      addFloater(rect.left+rect.width/2,rect.top,"⭐");
+      // チェックON：ポイントは「1つのタスクにつき1日1回」「全クリボーナスは1日1回」だけ
+      // （戻して再チェックしても、同じ日はもう一度もらえない）
+      if(task.rewardedDate!==today) addFloater(rect.left+rect.width/2,rect.top,"⭐");
       setPlayers(prev=>prev.map((p,i)=>{
         if(i!==current) return p;
-        const tasks=p.tasks.map(t=>t.id===taskId?{...t,done:true}:t);
+        const target=p.tasks.find(t=>t.id===taskId);
+        if(!target) return p;
+        const gain=target.rewardedDate===today?0:TASK_PT;
+        const tasks=p.tasks.map(t=>t.id===taskId?{...t,done:true,rewardedDate:today}:t);
         const allDone=tasks.every(t=>t.done),prevAllDone=p.tasks.every(t=>t.done);
-        const bonus=(allDone&&!prevAllDone)?CLEAR_BONUS:0;
+        const bonus=(allDone&&!prevAllDone&&p.clearBonusDate!==today)?CLEAR_BONUS:0;
         if(bonus>0) setTimeout(()=>addFloater(rect.left+rect.width/2,rect.top-30,"🎉"),300);
-        return{...p,tasks,points:p.points+TASK_PT+bonus};
+        return{...p,tasks,points:p.points+gain+bonus,clearBonusDate:bonus>0?today:p.clearBonusDate};
       }));
     } else {
-      // チェックOFF（ポイント返却）
+      // チェックOFF：まちがえて押したときに戻せる（もらったポイントはそのまま。減らさない）
       setPlayers(prev=>prev.map((p,i)=>{
         if(i!==current) return p;
-        const wasAllDone=p.tasks.every(t=>t.done);
-        const tasks=p.tasks.map(t=>t.id===taskId?{...t,done:false}:t);
-        // 全クリボーナスを受け取っていた場合は返却
-        const bonusReturn=wasAllDone?CLEAR_BONUS:0;
-        // ポイントが足りる場合のみ減点（マイナスにしない）
-        const deduct=Math.min(TASK_PT+bonusReturn, p.points);
-        return{...p,tasks,points:p.points-deduct};
+        return{...p,tasks:p.tasks.map(t=>t.id===taskId?{...t,done:false}:t)};
       }));
     }
   }
   function addTaskParent(){ if(!newTask.trim()) return; updatePlayer(current,p=>({...p,tasks:[...p.tasks,{id:Date.now(),text:newTask.trim(),done:false}]})); setNewTask(""); }
-  function removeTask(id){ updatePlayer(current,p=>({...p,tasks:p.tasks.filter(t=>t.id!==id)})); }
+  function removeTask(id){ updatePlayer(current,p=>({...p,tasks:p.tasks.filter(t=>t.id!==id)})); setConfirmDeleteTaskId(null); }
   function resetTasks(){ updatePlayer(current,p=>({...p,tasks:p.tasks.map(t=>({...t,done:false}))})); }
 
   // コンプリート済みジャンルを計算
@@ -1243,7 +1258,7 @@ export default function App() {
       if(justCompleted && !shownCerts[genreId]) {
         setTimeout(()=>{
           setCertModal({genreId, genreName:genre.name, genreEmoji:genre.emoji});
-          setShownCerts(prev=>({...prev,[genreId]:true}));
+          markCertShown(genreId);
         }, 2200);
       }
       // 総合認定証チェック
@@ -1251,7 +1266,7 @@ export default function App() {
       if(totalRank && !shownTotalCerts[totalRank.file]){
         setTimeout(()=>{
           setTotalCertModal(totalRank);
-          setShownTotalCerts(prev=>({...prev,[totalRank.file]:true}));
+          markTotalCertShown(totalRank.file);
         }, justCompleted?4000:2200);
       }
       return{
@@ -1292,12 +1307,12 @@ export default function App() {
     const justCompleted=genre&&CHARACTERS[genreId].every(c=>!!newCollection[c.id]);
     if(justCompleted&&!shownCerts[genreId]){
       setCertModal({genreId,genreName:genre.name,genreEmoji:genre.emoji});
-      setShownCerts(prev=>({...prev,[genreId]:true}));
+      markCertShown(genreId);
     }
     const totalRank=getTotalCertRank(newCollection);
     if(totalRank&&!shownTotalCerts[totalRank.file]){
       setTotalCertModal(totalRank);
-      setShownTotalCerts(prev=>({...prev,[totalRank.file]:true}));
+      markTotalCertShown(totalRank.file);
     }
   }
 
@@ -1422,7 +1437,7 @@ export default function App() {
                     style={{width:"100%",display:"flex",alignItems:"center",gap:12,background:task.done?"#F1F8F1":"white",border:`2px solid ${task.done?"#78D878":"#FFE082"}`,borderRadius:15,padding:"13px 14px",marginBottom:8,cursor:"pointer",fontFamily:"inherit",fontSize:15,fontWeight:700,color:task.done?"#78D878":"#333",textAlign:"left",transition:"all 0.15s",boxShadow:task.done?"none":"0 2px 8px #ffd70018"}}>
                     <span style={{fontSize:22}}>{task.done?"✅":"⬜"}</span>
                     <span style={{flex:1}}>{task.text}</span>
-                    <span style={{fontSize:11,color:task.done?"#e07777":"#FFB74D",fontWeight:700}}>{task.done?"もどす":"+" + TASK_PT + "pt"}</span>
+                    <span style={{fontSize:11,color:task.done?"#e07777":"#FFB74D",fontWeight:700}}>{task.done?"もどす":(task.rewardedDate===todayStr()?"ごほうびずみ":"+" + TASK_PT + "pt")}</span>
                   </button>
                 ))}
               </>
@@ -1544,7 +1559,7 @@ export default function App() {
                       // 図鑑タブでコンプリート認定証を再表示
                       if(cnt===30 && !shownCerts[g.id]) {
                         setCertModal({genreId:g.id,genreName:g.name,genreEmoji:g.emoji});
-                        setShownCerts(prev=>({...prev,[g.id]:true}));
+                        markCertShown(g.id);
                       }
                     }} style={{flexShrink:0,padding:"8px 10px",borderRadius:12,border:"none",background:!g.active?"#f0f0f0":zukanGenre===g.id?g.color:"white",color:!g.active?"#ccc":zukanGenre===g.id?"white":"#aaa",fontFamily:"inherit",fontWeight:800,fontSize:11,cursor:g.active?"pointer":"default",transition:"all 0.2s",boxShadow:zukanGenre===g.id?`0 3px 10px ${g.color}55`:"0 1px 4px #0001",textAlign:"center",position:"relative"}}>
                     {cnt===30&&g.active&&<div style={{position:"absolute",top:-6,right:-6,background:"#FFD700",borderRadius:"50%",width:18,height:18,fontSize:11,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 2px 6px #FFD70088"}}>🏆</div>}
@@ -1967,11 +1982,19 @@ export default function App() {
                     <div style={{maxHeight:220,overflowY:"auto"}}>
                       {player.tasks.length===0?<div style={{color:"#ddd",textAlign:"center",padding:24}}>タスクがありません</div>
                         :player.tasks.map(t=>(
-                          <div key={t.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",borderRadius:12,marginBottom:6,background:t.done?"#F1F8F1":"#FFFDE7",border:`1px solid ${t.done?"#78D878":"#FFE082"}`}}>
-                            <span style={{fontSize:16}}>{t.done?"✅":"⬜"}</span>
-                            <span style={{flex:1,fontSize:14,color:t.done?"#aaa":"#333"}}>{t.text}</span>
-                            <button onClick={()=>removeTask(t.id)} style={{background:"none",border:"none",color:"#ffaaaa",fontSize:18,cursor:"pointer"}}>✕</button>
-                          </div>
+                          confirmDeleteTaskId===t.id?(
+                            <div key={t.id} style={{display:"flex",alignItems:"center",gap:8,padding:"10px 12px",borderRadius:12,marginBottom:6,background:"#FFF0F0",border:"1px solid #FF8888"}}>
+                              <span style={{flex:1,fontSize:13,color:"#e05555",fontWeight:700}}>「{t.text}」を削除しますか？</span>
+                              <button onClick={()=>setConfirmDeleteTaskId(null)} style={{background:"#f5f5f5",border:"none",borderRadius:8,padding:"6px 10px",fontFamily:"inherit",fontWeight:700,fontSize:12,color:"#aaa",cursor:"pointer"}}>やめる</button>
+                              <button onClick={()=>removeTask(t.id)} style={{background:"#FF4757",border:"none",borderRadius:8,padding:"6px 10px",fontFamily:"inherit",fontWeight:700,fontSize:12,color:"white",cursor:"pointer"}}>削除</button>
+                            </div>
+                          ):(
+                            <div key={t.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",borderRadius:12,marginBottom:6,background:t.done?"#F1F8F1":"#FFFDE7",border:`1px solid ${t.done?"#78D878":"#FFE082"}`}}>
+                              <span style={{fontSize:16}}>{t.done?"✅":"⬜"}</span>
+                              <span style={{flex:1,fontSize:14,color:t.done?"#aaa":"#333"}}>{t.text}</span>
+                              <button onClick={()=>setConfirmDeleteTaskId(t.id)} style={{background:"none",border:"none",color:"#ffaaaa",fontSize:18,cursor:"pointer"}}>✕</button>
+                            </div>
+                          )
                         ))
                       }
                     </div>
